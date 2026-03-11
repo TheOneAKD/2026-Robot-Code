@@ -160,6 +160,8 @@ public class SwerveDrive extends SubsystemBase {
     private double recoveryMinBoundaryVelocityRadPerSec = 0.0;
     private double recoveryMaxBoundaryVelocityRadPerSec = 0.0;
 
+    private DoubleSupplier ballTargetingLateralCorrectionSupplier = () -> 0.0;
+
     private boolean shouldOverrideOmega = false;
     private double omegaOverride = 0.0;
     private double lastUnoverriddenOmega = 0.0;
@@ -667,16 +669,18 @@ public class SwerveDrive extends SubsystemBase {
 
     private void handleTeleopSystemState() {
         cancelPathCommand();
-
         invert = Constants.shouldFlipPath() ? -1 : 1;
+
+        double vyDriver = vyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert;
+        double lateralCorrection = ballTargetingLateralCorrectionSupplier.getAsDouble();
+        double vyFinal = vyDriver + lateralCorrection;
 
         ChassisSpeeds desiredFieldRelativeSpeeds = new ChassisSpeeds(
             vxNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
-            vyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
+            vyFinal,
             omegaNormalizedSupplier.getAsDouble() * drivetrainConfig.maxAngularVelocityRadiansPerSec
         );
         driveFieldRelative(desiredFieldRelativeSpeeds);
-
         previousSystemState = CurrentSystemState.TELEOP;
     }
 
@@ -1173,6 +1177,10 @@ public class SwerveDrive extends SubsystemBase {
         this.vxNormalizedSupplier = vxNormalized;
         this.vyNormalizedSupplier = vyNormalized;
         this.omegaNormalizedSupplier = omegaNormalized;
+    }
+
+    public void setBallTargetingLateralCorrectionSupplier(DoubleSupplier supplier) {
+        this.ballTargetingLateralCorrectionSupplier = supplier;
     }
 
     public void setCurrentPath(Path path) {

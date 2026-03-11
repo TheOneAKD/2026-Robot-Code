@@ -16,6 +16,8 @@ public interface VisionIO {
         public int rawMegatag2ObservationCount = 0;
         public int rawObservationCount = 0;
         public TargetObservation latestTargetObservation = new TargetObservation(Rotation2d.kZero, Rotation2d.kZero);
+        public BallObservation[] ballObservations = new BallObservation[0];
+        public boolean ballDetectionConnected = false;
     }
 
     /** Represents the angle to a simple target, not used for pose estimation. */
@@ -29,6 +31,8 @@ public interface VisionIO {
         int tagCount,
         double averageTagDistance,
         PoseObservationType type) {}
+
+    public static record BallObservation(double tx, double ty, double area, double confidence) {}
 
     public static enum PoseObservationType {
         MEGATAG_1,

@@ -32,6 +32,7 @@ import frc.robot.subsystems.hopper.Hopper.HopperSetpoint;
 import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.shooter.Shooter;
 import frc.robot.subsystems.swerve.SwerveDrive;
+import frc.robot.subsystems.vision.BallTargeting;
 // import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.Vision;
 
@@ -201,6 +202,16 @@ public class RobotContainer {
         // Test snap-to-angle bindings with split superstructure states:
         // xboxDriver.getAButton().onTrue(new InstantCommand(() -> superstructure.setDesiredSystemState(Superstructure.DesiredSystemState.BUMP)));
         // xboxDriver.getAButton().onFalse(new InstantCommand(() -> superstructure.setDesiredSystemState(Superstructure.DesiredSystemState.HOME)));
+        
+        BallTargeting.getInstance().setNormalizedSpeedSupplier(() -> {
+            double vx = -MathUtil.applyDeadband(xboxDriver.getLeftY(), Constants.OperatorConstants.LEFT_Y_DEADBAND);
+            double vy = -MathUtil.applyDeadband(xboxDriver.getLeftX(), Constants.OperatorConstants.LEFT_X_DEADBAND);
+            return Math.min(1.0, Math.hypot(vx, vy));
+        });
+
+        swerveDrive.setBallTargetingLateralCorrectionSupplier(
+            () -> BallTargeting.getInstance().getLateralCorrection()
+        );
     }
 
     private Command followPath(Path path, boolean shouldResetPose) {

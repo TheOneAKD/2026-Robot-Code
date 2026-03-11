@@ -75,6 +75,7 @@ public class ShooterIOTalonFX implements ShooterIO {
     private final PositionVoltage turretMotorRequest = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
 
     private final VelocityVoltage flywheelMotorRequest = new VelocityVoltage(0).withSlot(0);
+    private final VelocityVoltage flywheelZeroedRequest = new VelocityVoltage(0).withSlot(1);
 
     private final ShooterConfig config;
     private final TalonFXConfiguration hoodConfig;
@@ -193,6 +194,12 @@ public class ShooterIOTalonFX implements ShooterIO {
 
         flywheelConfig.TorqueCurrent.PeakForwardTorqueCurrent = config.flywheelPeakForwardTorqueCurrent;
         flywheelConfig.TorqueCurrent.PeakReverseTorqueCurrent = config.flywheelPeakReverseTorqueCurrent;
+        flywheelConfig.Slot1.kP = 0;
+        flywheelConfig.Slot1.kI = 0;
+        flywheelConfig.Slot1.kD = 0;
+        flywheelConfig.Slot1.kS = 0;
+        flywheelConfig.Slot1.kV = 0;
+        flywheelConfig.Slot1.kA = 0;
         flywheelConfig.FutureProofConfigs = false;
 
         flywheelMotor = new TalonFX(config.flywheelCanId, new CANBus(config.canBusName));
@@ -491,5 +498,10 @@ public class ShooterIOTalonFX implements ShooterIO {
         flywheelFollowerConfig.CurrentLimits.StatorCurrentLimit = config.flywheelStatorCurrentLimit;
         PhoenixUtil.tryUntilOk(5, () -> flywheelMotor.getConfigurator().apply(flywheelConfig, 0.25));
         PhoenixUtil.tryUntilOk(5, () -> flywheelFollowerMotor.getConfigurator().apply(flywheelFollowerConfig, 0.25));
+    }
+
+    @Override
+    public void zeroOutFlywheelConfig() {
+        flywheelMotor.setControl(flywheelZeroedRequest.withVelocity(0));
     }
 }

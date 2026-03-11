@@ -31,6 +31,7 @@ public class VisionIOLimelight implements VisionIO {
     private final DoubleSubscriber tySubscriber;
     private final DoubleArraySubscriber megatag1Subscriber;
     private final DoubleArraySubscriber megatag2Subscriber;
+    private final DoubleArraySubscriber llpythonSubscriber;
 
     /**
      * Creates a new VisionIOLimelight.
@@ -49,6 +50,23 @@ public class VisionIOLimelight implements VisionIO {
         megatag1Subscriber = table.getDoubleArrayTopic("botpose_wpiblue").subscribe(new double[] {});
         megatag2Subscriber =
             table.getDoubleArrayTopic("botpose_orb_wpiblue").subscribe(new double[] {});
+        llpythonSubscriber = table.getDoubleArrayTopic("llpython").subscribe(new double[] {});
+    }
+
+    private BallObservation[] readBallDetections() {
+        double[] raw = llpythonSubscriber.get();
+        if (raw == null || raw.length < 9) return new VisionIO.BallObservation[0];
+        int count = raw.length / 9;
+        VisionIO.BallObservation[] obs = new VisionIO.BallObservation[count];
+        for (int i = 0; i < count; i++) {
+            int base = i * 9;
+            double confidence = raw[base + 1];
+            double tx = raw[base + 2];
+            double ty = raw[base + 3];
+            double area = raw[base + 4];
+            obs[i] = new VisionIO.BallObservation(tx, ty, area, confidence);
+        }
+        return obs;
     }
 
     @Override
@@ -120,6 +138,8 @@ public class VisionIOLimelight implements VisionIO {
 
         // Limelight bounds filtering only needs field dimensions, not an AprilTag layout load.
         inputs.tagPoses = new Pose3d[0];
+
+        inputs.ballObservations = readBallDetections();
     }
 
     /** Parses the 3D pose from a Limelight botpose array. */

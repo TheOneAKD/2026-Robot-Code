@@ -506,6 +506,10 @@ public class Shooter extends SubsystemBase {
         return shooterInputs.turretAngleRotations;
     }
 
+    public void zeroOutFlywheelConfig() {
+        shooterIO.zeroOutFlywheelConfig();
+    }
+
     public double getFlywheelVelocityRotationsPerSec() {
         return shooterInputs.flywheelVelocityRotationsPerSec;
     }

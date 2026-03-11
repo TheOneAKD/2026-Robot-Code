@@ -61,4 +61,5 @@ public interface ShooterIO {
     public default void disableTurretEStop() {}
     public default void enableFlywheelEStop() {}
     public default void disableFlywheelEStop() {}
+    public default void zeroOutFlywheelConfig() {}
 }

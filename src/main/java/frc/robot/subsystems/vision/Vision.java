@@ -17,6 +17,7 @@ import frc.robot.constants.Constants;
 import frc.robot.lib.util.ConfigLoader;
 import frc.robot.lib.util.LimelightHelpers;
 import frc.robot.subsystems.vision.VisionIO.PoseObservationType;
+import frc.robot.subsystems.vision.BallTargeting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -360,6 +361,11 @@ public class Vision extends SubsystemBase {
         Logger.recordOutput("Vision/Summary/RawMegatag1ObservationCount", totalRawMegatag1Count);
         Logger.recordOutput("Vision/Summary/RawMegatag2ObservationCount", totalRawMegatag2Count);
         Logger.recordOutput("Vision/Summary/RawObservationCount", totalRawObservationCount);
+        
+        int ballCameraIndex = getCameraIndexByName("limelight-intake");
+        if (ballCameraIndex >= 0) {
+            BallTargeting.getInstance().update(inputs, ballCameraIndex);
+        }
     }
 
     private void writeImuMode(int imuMode, double currentTime) {
@@ -393,5 +399,13 @@ public class Vision extends SubsystemBase {
 
     private static double computeStdDevFactor(double averageTagDistance, int tagCount) {
         return Math.pow(averageTagDistance, 2.0) / Math.max(tagCount, 1);
+    }
+
+    public int getCameraIndexByName(String name) {
+        if (config.cameras == null) return -1;
+        for (int i = 0; i < config.cameras.size(); i++) {
+            if (name.equals(config.cameras.get(i).name)) return i;
+        }
+        return -1;
     }
 }

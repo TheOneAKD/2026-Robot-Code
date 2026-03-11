@@ -22,6 +22,7 @@ import frc.robot.constants.ZoneConstants;
 import frc.robot.constants.ZoneConstants.RectangleZone;
 import frc.robot.lib.BLine.FlippingUtil;
 import frc.robot.lib.util.ConfigLoader;
+import frc.robot.lib.util.LimelightHelpers;
 import frc.robot.lib.util.ShotKinematicsUtil;
 import frc.robot.lib.util.ShotCalculator;
 import frc.robot.lib.util.ShotCalculator.ShotData;
@@ -460,6 +461,7 @@ public class Superstructure extends SubsystemBase {
             FlywheelSetpoint.OFF,
             HopperSetpoint.OFF
         );
+        shooter.zeroOutFlywheelConfig();
         swerveDrive.setDesiredOmegaOverrideState(SwerveDrive.DesiredOmegaOverrideState.NONE);
         swerveDrive.setDesiredTranslationOverrideState(SwerveDrive.DesiredTranslationOverrideState.NONE);
     }
@@ -515,12 +517,14 @@ public class Superstructure extends SubsystemBase {
                 break;
             case STOWED:
                 intake.setSetpoint(IntakeSetpoint.STOWED);
+                LimelightHelpers.setPipelineIndex("limelight-intake", 0); // back to apriltag
                 break;
             case DEPLOYED:
                 intake.setSetpoint(IntakeSetpoint.DEPLOYED);
                 break;
             case INTAKING:
                 intake.setSetpoint(IntakeSetpoint.INTAKING);
+                LimelightHelpers.setPipelineIndex("limelight-intake", 1); // switch to neural
                 break;
             case ALTERNATING:
                 applyAlternatingIntake();
