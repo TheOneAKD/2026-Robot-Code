@@ -135,13 +135,15 @@
   "flywheelFollowerCanId": 33,
   "isFlywheelInverted": true,
   "isFlywheelFollowerOppositeDirection": true,
-  "flywheelStatorCurrentLimit": 90.0,
-  "flywheelPeakForwardTorqueCurrent": 90.0,
-  "flywheelPeakReverseTorqueCurrent": -90,
-  "flywheelKS": 0.2,
-  "flywheelKV": 0.1239,
+  "flywheelStatorCurrentLimit": 80.0,
+  "flywheelPeakForwardTorqueCurrent": 80.0,
+  "flywheelPeakReverseTorqueCurrent": 0,
+  "flywheelMinOutputVoltage": -12.0,
+  "flywheelMaxOutputVoltage": 12.0,
+  "flywheelKS": 0.0,
+  "flywheelKV": 0.0,
   "flywheelKA": 0.0,
-  "flywheelKP": 0.3,
+  "flywheelKP": 99999999999,
   "flywheelKI": 0.0,
   "flywheelKD": 0.0,
   "flywheelMotorToOutputShaftRatio": 1.0,
@@ -155,7 +157,7 @@
   "shooterPosePitchDeg": 0.0,
   "shooterPoseYawDeg": 0.0,
   "hoodAngleToleranceDegrees": 2.0,
-  "flywheelVelocityToleranceRPS": 3.0,
+  "flywheelVelocityToleranceRPS": 8.0,
   "shootingLerpTable": [
     {
       "distanceMeters": 1.4,
@@ -196,13 +198,13 @@
     {
       "distanceMeters": 6.0,
       "hoodAngleDegrees": 57.0,
-      "flywheelVelocityRPS": 34.3,
+      "flywheelVelocityRPS": 36.6,
       "flightTimeSeconds": 1.21
     },
     {
       "distanceMeters": 6.5,
       "hoodAngleDegrees": 57.0,
-      "flywheelVelocityRPS": 37.3,
+      "flywheelVelocityRPS": 39.3,
       "flightTimeSeconds": 1.30
     }
   ]

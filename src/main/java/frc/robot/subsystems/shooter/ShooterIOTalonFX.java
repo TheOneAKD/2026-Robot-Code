@@ -74,8 +74,7 @@ public class ShooterIOTalonFX implements ShooterIO {
     //     new DynamicMotionMagicVoltage(0, 0, 0).withSlot(0).withEnableFOC(true);
     private final PositionVoltage turretMotorRequest = new PositionVoltage(0).withSlot(0).withEnableFOC(true);
 
-    private final VelocityVoltage flywheelMotorRequest = new VelocityVoltage(0).withSlot(0);
-    private final VelocityVoltage flywheelZeroedRequest = new VelocityVoltage(0).withSlot(1);
+    private final VelocityTorqueCurrentFOC flywheelMotorRequest = new VelocityTorqueCurrentFOC(0).withSlot(0);
 
     private final ShooterConfig config;
     private final TalonFXConfiguration hoodConfig;
@@ -186,6 +185,10 @@ public class ShooterIOTalonFX implements ShooterIO {
         flywheelConfig.MotorOutput.NeutralMode = NeutralModeValue.Coast;
         flywheelConfig.MotorOutput.Inverted = config.isFlywheelInverted ?
             InvertedValue.Clockwise_Positive : InvertedValue.CounterClockwise_Positive;
+        flywheelConfig.Voltage.PeakReverseVoltage =
+            Math.min(config.flywheelMinOutputVoltage, config.flywheelMaxOutputVoltage);
+        flywheelConfig.Voltage.PeakForwardVoltage =
+            Math.max(config.flywheelMinOutputVoltage, config.flywheelMaxOutputVoltage);
 
         // Current and torque limiting
         flywheelConfig.CurrentLimits.SupplyCurrentLimitEnable = false;
@@ -209,6 +212,10 @@ public class ShooterIOTalonFX implements ShooterIO {
         flywheelFollowerConfig = new TalonFXConfiguration();
 
         flywheelFollowerConfig.MotorOutput.NeutralMode = NeutralModeValue.Coast;
+        flywheelFollowerConfig.Voltage.PeakReverseVoltage =
+            Math.min(config.flywheelMinOutputVoltage, config.flywheelMaxOutputVoltage);
+        flywheelFollowerConfig.Voltage.PeakForwardVoltage =
+            Math.max(config.flywheelMinOutputVoltage, config.flywheelMaxOutputVoltage);
         // Follower inverted state will be handled by the Follower control request
 
         // Current and torque limiting (same as leader)

@@ -7,6 +7,7 @@ import static edu.wpi.first.units.Units.Volts;
 import java.util.ArrayList;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 import org.littletonrobotics.junction.AutoLogOutput;
@@ -18,6 +19,7 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
@@ -28,7 +30,9 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.wpilibj2.command.WaitUntilCommand;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.RobotState;
@@ -64,7 +68,8 @@ public class SwerveDrive extends SubsystemBase {
     public enum DesiredSystemState {
         DISABLED,
         IDLE,
-        TELEOP,
+        TELOP_FIELD_RELATIVE,
+        TELOP_ROBOT_RELATIVE,
         FOLLOW_PATH,
         PREPARE_FOR_AUTO,
         SYSID
@@ -73,7 +78,8 @@ public class SwerveDrive extends SubsystemBase {
     public enum CurrentSystemState {
         DISABLED,
         IDLE,
-        TELEOP,
+        TELOP_FIELD_RELATIVE,
+        TELOP_ROBOT_RELATIVE,
         FOLLOW_PATH,
         PREPARE_FOR_AUTO,
         READY_FOR_AUTO,
@@ -126,13 +132,19 @@ public class SwerveDrive extends SubsystemBase {
     private CurrentTranslationOverrideState previousTranslationOverrideState = CurrentTranslationOverrideState.NONE;
 
     // Teleop input suppliers (normalized -1 to 1)
-    private DoubleSupplier vxNormalizedSupplier = () -> 0.0;
-    private DoubleSupplier vyNormalizedSupplier = () -> 0.0;
-    private DoubleSupplier omegaNormalizedSupplier = () -> 0.0;
+    private DoubleSupplier fieldRelativeVxNormalizedSupplier = () -> 0.0;
+    private DoubleSupplier fieldRelativeVyNormalizedSupplier = () -> 0.0;
+    private DoubleSupplier fieldRelativeOmegaNormalizedSupplier = () -> 0.0;
+    private DoubleSupplier robotRelativeVxNormalizedSupplier = () -> 0.0;
+    private DoubleSupplier robotRelativeVyNormalizedSupplier = () -> 0.0;
+    private DoubleSupplier robotRelativeOmegaNormalizedSupplier = () -> 0.0;
+    private Rotation2d robotRelativeTeleopHeadingOffset = new Rotation2d();
 
     // Path following
     private Path currentPath = null;
     private boolean shouldResetPose = false;
+    private boolean shouldMirrorCurrentPath = false;
+    private BooleanSupplier pathMirroringHook = () -> false;
     private Command currentPathCommand = null;
     private FollowPath.Builder followPathBuilder;
 
@@ -374,7 +386,7 @@ public class SwerveDrive extends SubsystemBase {
                 drivetrainConfig.followPathCrossTrackKI,
                 drivetrainConfig.followPathCrossTrackKD
             )
-        ).withDefaultShouldFlip().withTRatioBasedTranslationHandoffs(true).withShouldMirror(() -> false);
+        ).withDefaultShouldFlip().withTRatioBasedTranslationHandoffs(true);
 
         // Configure omega override PID controllers with velocity limiting
         omegaOverridePIDController = new PIDController(
@@ -482,9 +494,9 @@ public class SwerveDrive extends SubsystemBase {
 
         if (Constants.VERBOSE_LOGGING_ENABLED && updatedPoses != null) {
             Logger.recordOutput("SwerveDrive/updatedPoses", updatedPoses.toArray(new Pose2d[0]));
-            Logger.recordOutput("SwerveDrive/measuredModuleStates", moduleStates);
-            Logger.recordOutput("SwerveDrive/measuredModulePositions", modulePositions);
         }
+        Logger.recordOutput("SwerveDrive/measuredModuleStates", moduleStates);
+        Logger.recordOutput("SwerveDrive/measuredModulePositions", modulePositions);
 
         // FSM processing
         handleStateTransitions();
@@ -505,8 +517,11 @@ public class SwerveDrive extends SubsystemBase {
             case IDLE:
                 currentSystemState = CurrentSystemState.IDLE;
                 break;
-            case TELEOP:
-                currentSystemState = CurrentSystemState.TELEOP;
+            case TELOP_FIELD_RELATIVE:
+                currentSystemState = CurrentSystemState.TELOP_FIELD_RELATIVE;
+                break;
+            case TELOP_ROBOT_RELATIVE:
+                currentSystemState = CurrentSystemState.TELOP_ROBOT_RELATIVE;
                 break;
 
             case FOLLOW_PATH:
@@ -581,8 +596,11 @@ public class SwerveDrive extends SubsystemBase {
             case IDLE:
                 handleIdleSystemState();
                 break;
-            case TELEOP:
-                handleTeleopSystemState();
+            case TELOP_FIELD_RELATIVE:
+                handleFieldRelativeTeleopSystemState();
+                break;
+            case TELOP_ROBOT_RELATIVE:
+                handleRobotRelativeTeleopSystemState();
                 break;
             case FOLLOW_PATH:
                 handleFollowPathSystemState();
@@ -667,7 +685,7 @@ public class SwerveDrive extends SubsystemBase {
         previousSystemState = CurrentSystemState.IDLE;
     }
 
-    private void handleTeleopSystemState() {
+    private void handleFieldRelativeTeleopSystemState() {
         cancelPathCommand();
         invert = Constants.shouldFlipPath() ? -1 : 1;
 
@@ -679,9 +697,29 @@ public class SwerveDrive extends SubsystemBase {
             vxNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
             vyFinal,
             omegaNormalizedSupplier.getAsDouble() * drivetrainConfig.maxAngularVelocityRadiansPerSec
+            fieldRelativeVxNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
+            fieldRelativeVyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
+            fieldRelativeOmegaNormalizedSupplier.getAsDouble() * drivetrainConfig.maxAngularVelocityRadiansPerSec
         );
         driveFieldRelative(desiredFieldRelativeSpeeds);
-        previousSystemState = CurrentSystemState.TELEOP;
+        previousSystemState = CurrentSystemState.TELOP_FIELD_RELATIVE;
+    }
+
+    private void handleRobotRelativeTeleopSystemState() {
+        cancelPathCommand();
+
+        ChassisSpeeds desiredRobotRelativeSpeeds = new ChassisSpeeds(
+            robotRelativeVxNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec,
+            robotRelativeVyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec,
+            robotRelativeOmegaNormalizedSupplier.getAsDouble() * drivetrainConfig.maxAngularVelocityRadiansPerSec
+        );
+        desiredRobotRelativeSpeeds = applyRobotRelativeTeleopHeadingOffset(
+            desiredRobotRelativeSpeeds,
+            robotRelativeTeleopHeadingOffset
+        );
+        driveRobotRelative(desiredRobotRelativeSpeeds);
+
+        previousSystemState = CurrentSystemState.TELOP_ROBOT_RELATIVE;
     }
 
     private void handleFollowPathSystemState() {
@@ -816,9 +854,15 @@ public class SwerveDrive extends SubsystemBase {
      */
     private Command buildPathCommand(Path path) {
         if (shouldResetPose) {
-            return followPathBuilder.withPoseReset(RobotState.getInstance()::resetPose).build(path);
+            return followPathBuilder
+                .withShouldMirror(() -> shouldMirrorCurrentPath)
+                .withPoseReset(RobotState.getInstance()::resetPose)
+                .build(path);
         }
-        return followPathBuilder.withPoseReset((Pose2d pose) -> {}).build(path);
+        return followPathBuilder
+            .withShouldMirror(() -> shouldMirrorCurrentPath)
+            .withPoseReset((Pose2d pose) -> {})
+            .build(path);
     }
 
     /**
@@ -1169,14 +1213,32 @@ public class SwerveDrive extends SubsystemBase {
     }
 
     // Supplier setters
-    public void setTeleopInputSuppliers(
+    public void setFieldRelativeTeleopInputSuppliers(
         DoubleSupplier vxNormalized,
         DoubleSupplier vyNormalized,
         DoubleSupplier omegaNormalized
     ) {
-        this.vxNormalizedSupplier = vxNormalized;
-        this.vyNormalizedSupplier = vyNormalized;
-        this.omegaNormalizedSupplier = omegaNormalized;
+        this.fieldRelativeVxNormalizedSupplier = vxNormalized;
+        this.fieldRelativeVyNormalizedSupplier = vyNormalized;
+        this.fieldRelativeOmegaNormalizedSupplier = omegaNormalized;
+    }
+
+    public void setRobotRelativeTeleopInputSuppliers(
+        DoubleSupplier vxNormalized,
+        DoubleSupplier vyNormalized,
+        DoubleSupplier omegaNormalized
+    ) {
+        this.robotRelativeVxNormalizedSupplier = vxNormalized;
+        this.robotRelativeVyNormalizedSupplier = vyNormalized;
+        this.robotRelativeOmegaNormalizedSupplier = omegaNormalized;
+    }
+
+    public void setRobotRelativeTeleopHeadingOffset(Rotation2d headingOffset) {
+        this.robotRelativeTeleopHeadingOffset = headingOffset != null ? headingOffset : new Rotation2d();
+    }
+
+    public void setBallTargetingLateralCorrectionSupplier(DoubleSupplier supplier) {
+        this.ballTargetingLateralCorrectionSupplier = supplier;
     }
 
     public void setBallTargetingLateralCorrectionSupplier(DoubleSupplier supplier) {
@@ -1184,17 +1246,56 @@ public class SwerveDrive extends SubsystemBase {
     }
 
     public void setCurrentPath(Path path) {
+        setCurrentPath(path, false, false);
+    }
+
+    public void setCurrentPath(Path path, boolean shouldResetPose) {
+        setCurrentPath(path, shouldResetPose, false);
+    }
+
+    public void setCurrentPath(Path path, boolean shouldResetPose, boolean shouldMirrorPath) {
         this.currentPath = path;
-        this.shouldResetPose = false;
+        this.shouldResetPose = shouldResetPose;
+        this.shouldMirrorCurrentPath = shouldMirrorPath;
         // Clear existing command to allow fresh path to be scheduled
         cancelPathCommand();
     }
 
-    public void setCurrentPath(Path path, boolean shouldResetPose) {
-        this.currentPath = path;
-        this.shouldResetPose = shouldResetPose;
-        // Clear existing command to allow fresh path to be scheduled
-        cancelPathCommand();
+    public void setPathMirroringHook(BooleanSupplier pathMirroringHook) {
+        this.pathMirroringHook = pathMirroringHook != null ? pathMirroringHook : () -> false;
+    }
+
+    public Command followPathCommand(Path path) {
+        return followPathCommand(path, () -> false, pathMirroringHook);
+    }
+
+    public Command followPathCommand(Path path, boolean shouldResetPose) {
+        return followPathCommand(path, () -> shouldResetPose, pathMirroringHook);
+    }
+
+    public Command followPathCommand(Path path, boolean shouldResetPose, boolean shouldMirrorPath) {
+        return followPathCommand(path, () -> shouldResetPose, () -> shouldMirrorPath);
+    }
+
+    public Command followPathCommand(
+        Path path,
+        BooleanSupplier shouldResetPoseHook,
+        BooleanSupplier shouldMirrorPathHook
+    ) {
+        BooleanSupplier resolvedResetPoseHook = shouldResetPoseHook != null ? shouldResetPoseHook : () -> false;
+        BooleanSupplier resolvedMirrorPathHook = shouldMirrorPathHook != null ? shouldMirrorPathHook : () -> false;
+
+        return new InstantCommand(() -> setCurrentPath(
+            path,
+            resolvedResetPoseHook.getAsBoolean(),
+            resolvedMirrorPathHook.getAsBoolean()
+        )).andThen(
+            new InstantCommand(() -> setDesiredSystemState(DesiredSystemState.FOLLOW_PATH))
+        ).andThen(
+            new WaitUntilCommand(() -> currentPathCommand != null)
+        ).andThen(
+            new WaitUntilCommand(() -> getCurrentSystemState() == CurrentSystemState.IDLE)
+        );
     }
 
     public void setRotationRangeAccumulatedDegrees(double minAbsDeg, double maxAbsDeg) {
@@ -1475,8 +1576,58 @@ public class SwerveDrive extends SubsystemBase {
         return currentSystemState;
     }
 
+    @AutoLogOutput(key = "SwerveDrive/hasCurrentPathCommand")
+    public boolean hasCurrentPathCommand() {
+        return currentPathCommand != null;
+    }
+
+    @AutoLogOutput(key = "SwerveDrive/currentPathCommandScheduled")
+    public boolean isCurrentPathCommandScheduled() {
+        return currentPathCommand != null && currentPathCommand.isScheduled();
+    }
+
+    @AutoLogOutput(key = "SwerveDrive/currentPathCommandFinished")
+    public boolean isCurrentPathCommandFinished() {
+        return currentPathCommand != null && currentPathCommand.isFinished();
+    }
+
     public void setDesiredSystemState(DesiredSystemState desiredState) {
         this.desiredSystemState = desiredState;
+    }
+
+    public void toggleTeleopDriveMode() {
+        desiredSystemState = toggleTeleopDriveMode(desiredSystemState);
+    }
+
+    @AutoLogOutput(key = "SwerveDrive/robotRelativeTeleopHeadingOffsetDeg")
+    public double getRobotRelativeTeleopHeadingOffsetDegrees() {
+        return robotRelativeTeleopHeadingOffset.getDegrees();
+    }
+
+    static DesiredSystemState toggleTeleopDriveMode(DesiredSystemState desiredState) {
+        switch (desiredState) {
+            case TELOP_FIELD_RELATIVE:
+                return DesiredSystemState.TELOP_ROBOT_RELATIVE;
+            case TELOP_ROBOT_RELATIVE:
+                return DesiredSystemState.TELOP_FIELD_RELATIVE;
+            default:
+                return desiredState;
+        }
+    }
+
+    static ChassisSpeeds applyRobotRelativeTeleopHeadingOffset(
+        ChassisSpeeds speeds,
+        Rotation2d headingOffset
+    ) {
+        Translation2d rotatedTranslation = new Translation2d(
+            speeds.vxMetersPerSecond,
+            speeds.vyMetersPerSecond
+        ).rotateBy(headingOffset);
+        return new ChassisSpeeds(
+            rotatedTranslation.getX(),
+            rotatedTranslation.getY(),
+            speeds.omegaRadiansPerSecond
+        );
     }
 
     // Omega Override State getters/setters
