@@ -689,16 +689,13 @@ public class SwerveDrive extends SubsystemBase {
         cancelPathCommand();
         invert = Constants.shouldFlipPath() ? -1 : 1;
 
-        double vyDriver = vyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert;
+        double vyDriver = fieldRelativeVyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert;
         double lateralCorrection = ballTargetingLateralCorrectionSupplier.getAsDouble();
         double vyFinal = vyDriver + lateralCorrection;
 
         ChassisSpeeds desiredFieldRelativeSpeeds = new ChassisSpeeds(
-            vxNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
-            vyFinal,
-            omegaNormalizedSupplier.getAsDouble() * drivetrainConfig.maxAngularVelocityRadiansPerSec
             fieldRelativeVxNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
-            fieldRelativeVyNormalizedSupplier.getAsDouble() * drivetrainConfig.maxTranslationalVelocityMetersPerSec * invert,
+            vyFinal,
             fieldRelativeOmegaNormalizedSupplier.getAsDouble() * drivetrainConfig.maxAngularVelocityRadiansPerSec
         );
         driveFieldRelative(desiredFieldRelativeSpeeds);
@@ -1235,10 +1232,6 @@ public class SwerveDrive extends SubsystemBase {
 
     public void setRobotRelativeTeleopHeadingOffset(Rotation2d headingOffset) {
         this.robotRelativeTeleopHeadingOffset = headingOffset != null ? headingOffset : new Rotation2d();
-    }
-
-    public void setBallTargetingLateralCorrectionSupplier(DoubleSupplier supplier) {
-        this.ballTargetingLateralCorrectionSupplier = supplier;
     }
 
     public void setBallTargetingLateralCorrectionSupplier(DoubleSupplier supplier) {

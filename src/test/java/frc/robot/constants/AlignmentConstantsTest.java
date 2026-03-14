@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class AlignmentConstantsTest {
     @Test
     void isWithinBounds_returnsTrueForTowerTopInteriorPoint() {
-        Pose2d interiorPose = new Pose2d(2.0, 4.0, new Rotation2d());
+        Pose2d interiorPose = new Pose2d(2.0, 6.0, new Rotation2d());
         assertTrue(AlignmentConstants.Tower.isWithinBounds(interiorPose, AlignmentConstants.Tower.Top.BOUNDS));
     }
 

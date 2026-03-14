@@ -1,5 +1,8 @@
 package frc.robot.subsystems.vision;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.subsystems.vision.VisionIO.BallObservation;
@@ -14,7 +17,9 @@ public class BallTargeting {
 
     private static final boolean INVERT_CORRECTION = false; // flip to true if robot goes wrong way
 
-    private static final double MIN_CONFIDENCE = 0.50;
+    // private static final double MIN_CONFIDENCE = 0.50; // limelight can do this but here anyways just in case
+
+    private static final double CLUSTER_CONE_DEG = 15.0; // balls within this angle count as a cluster
 
     private final org.littletonrobotics.junction.networktables.LoggedNetworkNumber tuningKP = new org.littletonrobotics.junction.networktables.LoggedNetworkNumber("BallTargeting/kP", 0.04);
 
@@ -47,12 +52,24 @@ public class BallTargeting {
 
     private BallObservation selectBestBall(BallObservation[] detections) {
         if (detections == null || detections.length == 0) return null;
+
+        List<BallObservation> valid = new ArrayList<>(detections.length);
+        for (BallObservation obs : detections) valid.add(obs);
+        if (valid.isEmpty()) return null;
+        if (valid.size() == 1) return valid.get(0);
+
+        double bestScore = -1;
         BallObservation best = null;
-        for (BallObservation obs : detections) {
-            if (obs.confidence() < MIN_CONFIDENCE) continue;
-            // No cone filtering in code — configure detection bounds on Limelight directly
-            if (best == null || obs.area() > best.area()) {
-                best = obs;
+        for (BallObservation candidate : valid) {
+            double score = 0;
+            for (BallObservation other : valid) {
+                if (Math.abs(candidate.tx() - other.tx()) <= CLUSTER_CONE_DEG) {
+                    score += other.area();
+                }
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = candidate;
             }
         }
         return best;
@@ -88,11 +105,11 @@ public class BallTargeting {
     }
 
     private void publishToNT() {
-        SmartDashboard.putBoolean("BallTargeting/HasBall", hasBall());
-        SmartDashboard.putNumber("BallTargeting/TxDegrees", getTxDegrees());
-        SmartDashboard.putNumber("BallTargeting/Area", bestBall != null ? bestBall.area() : 0.0);
-        SmartDashboard.putNumber("BallTargeting/Confidence", bestBall != null ? bestBall.confidence() : 0.0);
-        SmartDashboard.putNumber("BallTargeting/LateralCorrection", getLateralCorrection());
-        SmartDashboard.putNumber("BallTargeting/NormalizedSpeed", normalizedSpeedSupplier.getAsDouble());
+        org.littletonrobotics.junction.Logger.recordOutput("BallTargeting/HasBall", hasBall());
+        org.littletonrobotics.junction.Logger.recordOutput("BallTargeting/TxDegrees", getTxDegrees());
+        org.littletonrobotics.junction.Logger.recordOutput("BallTargeting/Area", bestBall != null ? bestBall.area() : 0.0);
+        org.littletonrobotics.junction.Logger.recordOutput("BallTargeting/Confidence", bestBall != null ? bestBall.confidence() : 0.0);
+        org.littletonrobotics.junction.Logger.recordOutput("BallTargeting/LateralCorrection", getLateralCorrection());
+        org.littletonrobotics.junction.Logger.recordOutput("BallTargeting/NormalizedSpeed", normalizedSpeedSupplier.getAsDouble());
     }
 }
