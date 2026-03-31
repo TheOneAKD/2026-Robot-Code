@@ -15,5 +15,8 @@
   "feedingVelocityRPS": 7.0,
   "feedingIdleVoltage": 4.0,
   "reverseVelocityRPS": -7.0,
-  "hopperVelocityToleranceRPS": 5.0
+  "hopperVelocityToleranceRPS": 5.0,
+  "beltSlipVoltageThreshold": 3.0,
+  "beltSlipVelocityThresholdRPS": 1.0,
+  "beltSlipDetectDurationSec": 0.3
 }

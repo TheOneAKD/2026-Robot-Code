@@ -51,4 +51,8 @@ public class IntakeConfig {
     public double pivotAngleToleranceRotations;
     public double pivotUpAngleRotations;
     public double pivotDownAngleRotations;
+
+    public double beltSlipVoltageThreshold;
+    public double beltSlipVelocityThresholdRPS;
+    public double beltSlipDetectDurationSec;
 }

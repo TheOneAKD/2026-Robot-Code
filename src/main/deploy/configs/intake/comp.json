@@ -36,5 +36,8 @@
   "pivotMaxAngleRotations": 0.25,
   "pivotAngleToleranceRotations": 0.01,
   "pivotUpAngleRotations": 0.0,
-  "pivotDownAngleRotations": 0.25
+  "pivotDownAngleRotations": 0.25,
+  "beltSlipVoltageThreshold": 4.0,
+  "beltSlipVelocityThresholdRPS": 2.0,
+  "beltSlipDetectDurationSec": 0.3
 }
